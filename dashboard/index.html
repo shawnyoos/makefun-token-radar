@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LaunchScope: token launch radar</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="mark">LS</div>
+    <div>
+      <h1>LaunchScope</h1>
+      <p class="tagline">Token launch radar: pre-token protocols priced like their issued peers</p>
+    </div>
+  </div>
+  <div class="stats" id="stats"></div>
+</header>
+<div class="layout">
+  <aside class="rail">
+    <section class="card">
+      <h2>Find a launch</h2>
+      <label class="fld"><span>Search name or slug</span>
+        <input id="q" type="search" placeholder="e.g. gauntlet">
+      </label>
+      <label class="fld"><span>Category</span><select id="category"></select></label>
+      <label class="fld"><span>Chain</span><select id="chain"></select></label>
+      <label class="fld"><span>Minimum TVL</span><select id="mintvl">
+        <option value="0">Any size</option>
+        <option value="25000000">$25M and up</option>
+        <option value="50000000">$50M and up (watchlist floor)</option>
+        <option value="100000000">$100M and up</option>
+        <option value="500000000">$500M and up</option>
+      </select></label>
+      <label class="check"><input id="watchonly" type="checkbox"> Watchlist only</label>
+      <label class="fld"><span>Sort the board by</span><select id="sort">
+        <option value="implied">Implied value</option>
+        <option value="tvl">TVL</option>
+        <option value="growth">7d growth</option>
+        <option value="age">Age (oldest first)</option>
+        <option value="readiness">Readiness</option>
+      </select></label>
+      <p class="count" id="count"></p>
+    </section>
+    <section class="card model">
+      <h2>The model (pmr-1)</h2>
+      <p class="formula">implied = TVL x M(category) x G x A</p>
+      <ul>
+        <li><b>M</b> is the median market-cap / TVL of the category's live-token peers, shrunk toward the global median (<span id="globalmult"></span>) and clamped to 0.04-1.25.</li>
+        <li><b>G</b> is momentum: 1 + clamp(7d TVL change, -50%, +100%) x 0.006.</li>
+        <li><b>A</b> is endurance: 0.55 + 0.45 x min(age, 4y) / 4y, from how long the protocol has run with no token.</li>
+      </ul>
+      <p>Wrapped, staked and bridged products of tokens that already trade are excluded by the watchlist's own rule. Live-token protocols are never ranked; they sit in the Live tab at the market's own prices.</p>
+      <h3>Category multiples</h3>
+      <div id="multiples"></div>
+    </section>
+  </aside>
+  <main class="board">
+    <nav class="tabs">
+      <button id="tab-pre" class="tab on" type="button">Pre-token board</button>
+      <button id="tab-live" class="tab" type="button">Live tokens (not ranked)</button>
+    </nav>
+    <div id="tablewrap"></div>
+    <div id="livewrap" hidden></div>
+  </main>
+</div>
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="drawer" hidden></aside>
+<script src="../data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
