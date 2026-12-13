@@ -12,9 +12,13 @@
 //   implied = round( tvl_usd x M(category) x G x A )
 //
 //   M(category)  the shrunk median mcap/TVL of the category's live-token protocols:
-//                (n x median_cat + SHRINK_K x median_global) / (n + SHRINK_K), clamped
-//                to [MULTIPLE_FLOOR, MULTIPLE_CAP]. A category with no live peer, or a
-//                protocol with no category, takes the global median.
+//                the raw category median is capped at MULTIPLE_CAP first, then shrunk,
+//                (n x min(median_cat, MULTIPLE_CAP) + SHRINK_K x median_global) /
+//                (n + SHRINK_K), and clamped to [MULTIPLE_FLOOR, MULTIPLE_CAP]. Capping
+//                before shrinking matters: a category priced by one outlier peer (a raw
+//                median of 400x) would otherwise shrink to the cap itself and price its
+//                pre-token members as if that evidence were solid. A category with no
+//                live peer, or a protocol with no category, takes the global median.
 //   G            momentum: 1 + clamp(change_7d, -50, 100) / 100 x GROWTH_WEIGHT, so a
 //                week of +/-50% TVL moves the value by at most x1.3 / x0.7 and one noisy
 //                week can never dominate the rank. A missing change_7d counts as 0.
@@ -80,7 +84,7 @@ export const MODEL: ModelConstants = {
 };
 
 /** The model's version label: the dashboard names it and the board rows carry it. */
-export const MODEL_VERSION = 'pmr-1';
+export const MODEL_VERSION = 'pmr-2';
 
 /** How many live-token protocols the dashboard's Live view carries, by market cap. */
 export const LIVE_ROWS = 30;
@@ -236,9 +240,11 @@ export function isRankable(p: SnapshotProtocol): boolean {
 
 /**
  * The peer multiples, computed from the snapshot's live-token protocols: for every
- * category, the median mcap/TVL of its live members, shrunk toward the global median by
- * SHRINK_K phantom peers and clamped, so a category priced by two thin peers cannot
- * shout down the whole market's evidence.
+ * category, the median mcap/TVL of its live members, capped at MULTIPLE_CAP and then
+ * shrunk toward the global median by SHRINK_K phantom peers, so a category priced by
+ * one or two thin peers cannot shout down the whole market's evidence. Categories
+ * whose raw median already sits under the cap are untouched by the cap: only outlier
+ * thin-evidence medians move.
  */
 export function categoryMultiples(snapshot: Snapshot, model: ModelConstants = MODEL): { global: number; byCategory: Map<string, CategoryMultiple> } {
   const liveRatios: number[] = [];
@@ -258,7 +264,8 @@ export function categoryMultiples(snapshot: Snapshot, model: ModelConstants = MO
   const byCategory = new Map<string, CategoryMultiple>();
   for (const [category, ratios] of perCategory) {
     const raw = median(ratios);
-    const shrunk = (ratios.length * raw + model.shrink_k * global) / (ratios.length + model.shrink_k);
+    const capped = Math.min(model.multiple_cap, raw);
+    const shrunk = (ratios.length * capped + model.shrink_k * global) / (ratios.length + model.shrink_k);
     byCategory.set(category, {
       category,
       peers: ratios.length,
@@ -372,7 +379,7 @@ function actionFor(p: SnapshotProtocol, capital: number, chain: string): string 
   const name = p.name;
   if (c.includes('curator') || c.includes('allocator')) return `Deposit $${capital} of USDC into a ${name} curated vault on ${chain} and keep the vault shares in the wallet.`;
   if (c.includes('lend') || c.includes('cdp') || c.includes('collateral')) return `Supply $${capital} of USDC as collateral to ${name} on ${chain}, then borrow a small amount against it and repay once.`;
-  if (c.includes('dex') || c.includes('derivative') || c.includes('perpetual')) return `Trade $${capital} of volume on ${name} on ${chain}: open and close two small positions rather than one large one.`;
+  if (/(^|\s)dex/.test(c) || c.includes('derivative') || c.includes('perpetual')) return `Trade $${capital} of volume on ${name} on ${chain}: open and close two small positions rather than one large one.`;
   if (c.includes('yield')) return `Provide $${capital} of liquidity to ${name}'s main pool on ${chain} and keep the LP position open.`;
   if (c.includes('bridge')) return `Bridge $${capital} of USDC through ${name} to ${chain} and use the bridged funds in one app there.`;
   if (c.includes('staking') || c.includes('restak')) return `Stake $${capital} of the chain's staking asset through ${name} and keep the staking receipt.`;

@@ -44,12 +44,13 @@
       <p class="count" id="count"></p>
     </section>
     <section class="card model">
-      <h2>The model (pmr-1)</h2>
+      <h2>The model (pmr-2)</h2>
       <p class="formula">implied = TVL x M(category) x G x A</p>
       <ul>
-        <li><b>M</b> is the median market-cap / TVL of the category's live-token peers, shrunk toward the global median (<span id="globalmult"></span>) and clamped to 0.04-1.25.</li>
+        <li><b>M</b> is the median market-cap / TVL of the category's live-token peers. The raw median is capped at 1.25 <i>before</i> shrinking toward the global median (<span id="globalmult"></span>) with 4 phantom peers, then clamped to 0.04-1.25. Capping first stops a category priced by one outlier peer from pricing its members as if that evidence were solid; categories with plenty of peers are untouched.</li>
         <li><b>G</b> is momentum: 1 + clamp(7d TVL change, -50%, +100%) x 0.006.</li>
-        <li><b>A</b> is endurance: 0.55 + 0.45 x min(age, 4y) / 4y, from how long the protocol has run with no token.</li>
+        <li><b>A</b> is endurance: 0.55 + 0.45 x min(tracked age, 4y) / 4y, from how long the protocol has been tracked with no token.</li>
+        <li><b>Readiness</b> (shown, not ranked on) is 45 points of log-scale TVL + 30 of tracked age + 15 of momentum + 10 of chain breadth.</li>
       </ul>
       <p>Wrapped, staked and bridged products of tokens that already trade are excluded by the watchlist's own rule. Live-token protocols are never ranked; they sit in the Live tab at the market's own prices.</p>
       <h3>Category multiples</h3>

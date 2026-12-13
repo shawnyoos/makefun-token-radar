@@ -44,8 +44,11 @@
   }).join('');
   $('globalmult').textContent = D.global_median_multiple.toFixed(3);
 
-  // Category multiples table in the model card: the evidence behind M.
-  var mult = D.multiples.slice(0, 12).map(function (m) {
+  // Category multiples table in the model card: the evidence behind M, for the
+  // categories actually on the board (a multiple nobody is priced with helps no one).
+  var boardCats = {};
+  D.rows.forEach(function (r) { if (r.category) boardCats[r.category] = 1; });
+  var mult = D.multiples.filter(function (m) { return boardCats[m.category]; }).slice(0, 12).map(function (m) {
     return '<tr><td>' + esc(m.category) + '</td><td>' + m.peers + '</td><td>' + m.median_raw.toFixed(3) + '</td><td>' + m.multiple.toFixed(3) + '</td></tr>';
   }).join('');
   $('multiples').innerHTML = '<table><tr><th>Category</th><th>Peers</th><th>Raw</th><th>Used</th></tr>' + mult + '</table>';
@@ -134,6 +137,13 @@
     D.rows.forEach(function (x) { if (x.slug === slug) r = x; });
     if (!r) return;
     var steps = r.farm_steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('');
+    var multEntry = null;
+    D.multiples.forEach(function (m) { if (m.category === r.category) multEntry = m; });
+    var multTrail = multEntry
+      ? 'raw median ' + multEntry.median_raw.toFixed(3) + ' &rarr; capped ' + Math.min(1.25, multEntry.median_raw).toFixed(3) +
+        ' &rarr; shrunk to ' + multEntry.multiple.toFixed(3) + ' (' + multEntry.peers + ' live peers' +
+        (multEntry.peers <= 2 ? ', thin evidence: read M with care' : '') + ')'
+      : 'no live peers in category: global median ' + D.global_median_multiple.toFixed(3);
     $('drawer').innerHTML =
       '<button class="close" id="close" type="button">Close</button>' +
       '<h2>' + esc(r.name) + '</h2>' +
@@ -143,7 +153,7 @@
       '<dt>Implied value</dt><dd class="implied">' + fmtUsd(r.implied_value_usd) + '</dd>' +
       '<dt>TVL</dt><dd>' + fmtUsd(r.tvl_usd) + '</dd>' +
       '<dt>7d TVL change</dt><dd>' + fmtPct(r.change_7d) + '</dd>' +
-      '<dt>Age with no token</dt><dd>' + fmtAge(r.age_days) + (r.listed_at ? ' (tracked since ' + esc(r.listed_at) + ')' : '') + '</dd>' +
+      '<dt>Tracked age, no token</dt><dd>' + fmtAge(r.age_days) + (r.listed_at ? ' (tracked since ' + esc(r.listed_at) + ')' : '') + '</dd>' +
       '<dt>Category</dt><dd>' + esc(r.category || 'uncategorised') + '</dd>' +
       '<dt>Chains</dt><dd>' + esc(r.chains.join(', ') || 'none named') + '</dd>' +
       '<dt>Readiness</dt><dd>' + r.readiness + ' / 100</dd>' +
@@ -151,7 +161,7 @@
       '<h3>How the model prices it</h3>' +
       '<dl class="kv">' +
       '<dt>TVL x M x G x A</dt><dd>' + fmtUsd(r.tvl_usd) + ' x ' + r.category_multiple.toFixed(3) + ' x ' + r.growth_multiplier.toFixed(3) + ' x ' + r.endurance_multiplier.toFixed(3) + '</dd>' +
-      '<dt>M, category multiple</dt><dd>' + r.category_multiple.toFixed(3) + ' (' + r.category_peers + ' live peers)</dd>' +
+      '<dt>M, category multiple</dt><dd>' + r.category_multiple.toFixed(3) + '<br><span class="slug">' + multTrail + '</span></dd>' +
       '<dt>G, momentum</dt><dd>' + r.growth_multiplier.toFixed(3) + '</dd>' +
       '<dt>A, endurance</dt><dd>' + r.endurance_multiplier.toFixed(3) + '</dd>' +
       '</dl>' +
